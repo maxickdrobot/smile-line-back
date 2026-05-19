@@ -11,11 +11,19 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
+    "bcrypt": "^6.0.0",
+    "connect-redis": "^9.0.0",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
+    "express-session": "^1.19.0",
+    "joi": "^18.2.1",
+    "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.6.2",
     "morgan": "^1.10.1",
-    "redis": "^5.12.1"
+    "passport": "^0.7.0",
+    "passport-local": "^1.0.0",
+    "redis": "^5.12.1",
+    "resend": "^6.12.3"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"
