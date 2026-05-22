@@ -1,95 +1,68 @@
 import passport from "passport";
+import jwt from "jsonwebtoken";
 import * as usersService from "./users.service.js";
-import { errorCodes } from "../../constants/errorCodes.js";
+import { ERROR_CODES } from "../../constants/errorCodes.js";
 import {
   createLoginUserValidation,
   createRegisterUserValidation,
   createValidationMiddleware,
 } from "../../utils/validations.util.js";
-import { createError } from "../common/helpers/errorHelper.js";
+import { createError, customError } from "../common/helpers/error.helper.js";
+import { asyncHandler } from "../common/helpers/asyncHandler.helper.js";
 
 export const validateRegisterUser = createValidationMiddleware(createRegisterUserValidation);
 export const validateLoginUser = createValidationMiddleware(createLoginUserValidation);
 
-export const checkUserExist = async (req, res, next) => {
-  try {
-    const { email } = req.body;
-    const user = await usersService.getUserByEmail(email);
-    console.log(user);
-    if (user) {
-      return createError(
-        res,
-        400,
-        errorCodes.USER_ALREADY_EXISTS,
-        "An account with this email already exists. Try another email or login.",
-      );
-    }
+export const checkUserNotExist = asyncHandler(async (req, res, next) => {
+  const { email } = req.body;
 
-    next();
-  } catch (error) {
-    return createError(
-      res,
-      500,
-      errorCodes.INTERNAL_SERVER_ERROR,
-      "Server error while checking user email",
-    );
-  }
-};
+  const user = await usersService.getUserByEmail(email);
 
-export const checkTokenExist = (req, res, next) => {
-  const { token } = req.params;
-  if (!token) {
-    return createError(res, 400, errorCodes.INTERNAL_SERVER_ERROR, "Verification token is missing");
+  if (user) {
+    throw customError(400, ERROR_CODES.USER_ALREADY_EXISTS, "Account not found");
   }
 
-  req.token = token;
   next();
-};
+});
 
-export const checkUserRegistrationRequestExist = async (req, res, next) => {
+export const checkToken = (req, res, next) => {
+  const token = req.params.token;
+  console.log(token);
+
   try {
-    const { email } = req.body;
-    const request = await usersService.getPendingRegistrationRequestByEmail(email);
+    const payload = jwt.verify(token, process.env.EMAIL_VERIFY_SECRET);
 
-    if (request) {
-      return createError(
-        res,
-        400,
-        errorCodes.REQUEST_ALREADY_EXISTS,
-        "Request already exists for this email",
-      );
-    }
-
+    req.payload = payload;
     next();
   } catch (error) {
-    return createError(
-      res,
-      500,
-      errorCodes.INTERNAL_SERVER_ERROR,
-      "Server error while checking user email",
-    );
+    if (error.name === "TokenExpiredError") {
+      throw customError(401, ERROR_CODES.TOKEN_EXPIRED, "Verification link expired");
+    }
+
+    if (error.name === "JsonWebTokenError") {
+      throw customError(400, ERROR_CODES.INVALID_TOKEN, "Invalid verification link");
+    }
+
+    throw customError(500, ERROR_CODES.INTERNAL_SERVER_ERROR, "JWT verification failed");
   }
 };
 
 export const handleLoginErrors = (req, res, next) => {
   passport.authenticate("local", (error, user, info) => {
-    if (error) {
-      return createError(res, 500, errorCodes.INTERNAL_SERVER_ERROR, "Authentication error");
-    }
+    if (error) return next(error);
 
     if (!user) {
-      return createError(
-        res,
-        401,
-        errorCodes.INVALID_CREDENTIALS,
-        info?.message || "Invalid email or password",
+      return next(
+        customError(
+          401,
+          ERROR_CODES.INVALID_CREDENTIALS,
+          info?.message || "Invalid email or password",
+        ),
       );
     }
 
     req.login(user, (error) => {
-      if (error) {
-        return createError(res, 500, errorCodes.INTERNAL_SERVER_ERROR, "Login session failed");
-      }
+      if (error) return next(error);
 
       req.user = user;
       next();
@@ -97,15 +70,37 @@ export const handleLoginErrors = (req, res, next) => {
   })(req, res, next);
 };
 
-export const checkVarificationUser = async (req, res, next) => {
+export const checkVarificationUser = asyncHandler(async (req, res, next) => {
   const { email } = req.body;
-  console.log(email);
-
   const user = await usersService.getUserByEmail(email);
-  console.log(user);
 
   if (!user.isVerified) {
-    return createError(res, 500, errorCodes.VARIFICATION_ERROR, "User is not varificated");
+    throw customError(403, ERROR_CODES.VARIFICATION_ERROR, "User is not varificated");
   }
+  next();
+});
+
+export const checkNotVarificationUser = asyncHandler(async (req, res, next) => {
+  const { userId } = req.payload;
+
+  const user = await usersService.getUserById(userId);
+
+  if (!user) {
+    throw customError(404, ERROR_CODES.USER_NOT_FOUND, "User not found");
+  }
+
+  if (user.isVerified) {
+    throw customError(400, ERROR_CODES.ALREADY_VERIFIED, "Email already verified");
+  }
+
+  req.user = user;
+  next();
+});
+
+export const checkNotAuth = (req, res, next) => {
+  if (req.isAuthenticated()) {
+    throw customError(403, ERROR_CODES.FORBIDDEN, "Please logout first");
+  }
+
   next();
 };

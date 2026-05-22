@@ -1,49 +1,45 @@
 import mongoose from "mongoose";
-import User from "../../models/users.js";
-import { errorCodes } from "../../constants/errorCodes.js";
-import { customError } from "../common/helpers/errorHelper.js";
+import User from "../../models/users.model.js";
+import { ERROR_CODES } from "../../constants/errorCodes.js";
+import { customError } from "../common/helpers/error.helper.js";
 
 export const createUser = async (userData) => {
-  try {
-    const newUser = new User(userData);
-    await newUser.save();
-    return newUser;
-  } catch (error) {
-    if (error.code === 11000) {
-      throw customError(409, errorCodes.USER_ALREADY_EXISTS, "User already exists");
-    }
-    if (error.status) {
-      throw error;
-    }
-    throw customError(500, errorCodes.INTERNAL_SERVER_ERROR, "Error adding user");
-  }
+  const newUser = new User(userData);
+  await newUser.save();
+  return newUser;
 };
 
 export const getUserByEmail = async (email) => {
-  try {
-    return await User.findOne({ email });
-  } catch (error) {
-    if (error.status) {
-      throw error;
-    }
-    throw customError(500, errorCodes.INTERNAL_SERVER_ERROR, "Error getting user");
-  }
+  return await User.findOne({ email });
 };
 
 export const getUserById = async (id) => {
-  try {
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      throw customError(400, errorCodes.INVALID_ID, "Invalid user id");
-    }
-    const user = await User.findById(id);
-    if (!user) {
-      throw customError(404, errorCodes.USER_NOT_FOUND, "User not found");
-    }
-    return user;
-  } catch (error) {
-    if (error.status) {
-      throw error;
-    }
-    throw customError(500, errorCodes.INTERNAL_SERVER_ERROR, "Error getting user");
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    throw customError(400, ERROR_CODES.INVALID_ID, "Invalid user id");
   }
+
+  return User.findById(id);
+};
+
+export const findUsers = async (searchingString, userId, page, limit, skip) => {
+  const filter = {
+    _id: { $ne: userId },
+    $or: [
+      { username: { $regex: searchingString, $options: "i" } },
+      { email: { $regex: searchingString, $options: "i" } },
+    ],
+  };
+
+  const [users, total] = await Promise.all([
+    User.find(filter).select("username email avatar").skip(skip).limit(limit).lean(),
+
+    User.countDocuments(filter),
+  ]);
+
+  return {
+    users,
+    total,
+    page,
+    pages: Math.ceil(total / limit),
+  };
 };

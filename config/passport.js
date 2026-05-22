@@ -1,7 +1,7 @@
 import bcrypt from "bcrypt";
 import { Strategy as LocalStrategy } from "passport-local";
-import User from "../models/users.js";
-import { errorCodes } from "../constants/errorCodes.js";
+import User from "../models/users.model.js";
+import { ERROR_CODES } from "../constants/errorCodes.js";
 
 export default function (passport) {
   passport.use(
@@ -11,7 +11,7 @@ export default function (passport) {
         if (!user || !user.isVerified) {
           return done(null, false, {
             error: {
-              code: errorCodes.AUTH_ERROR,
+              code: ERROR_CODES.AUTH_ERROR,
               message: "Invalid email or password",
             },
           });
@@ -19,7 +19,7 @@ export default function (passport) {
         if (!user || !(await bcrypt.compare(password, user.password))) {
           return done(null, false, {
             error: {
-              code: errorCodes.AUTH_ERROR,
+              code: ERROR_CODES.AUTH_ERROR,
               message: "Invalid email or password",
             },
           });

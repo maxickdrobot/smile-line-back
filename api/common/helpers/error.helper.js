@@ -6,7 +6,7 @@ export const createError = (res, status, code, message) => {
 
 export const customError = (status, code, message) => {
   const error = new Error(message);
-  error.status = status;
+  error.statusCode = status;
   error.code = code;
   return error;
 };

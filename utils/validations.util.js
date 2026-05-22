@@ -1,5 +1,5 @@
 import Joi from "joi";
-import { errorCodes } from "../constants/errorCodes.js";
+import { ERROR_CODES } from "../constants/errorCodes.js";
 
 const createRegisterUserSchema = Joi.object({
   username: Joi.string().min(2).max(30).required(),
@@ -30,7 +30,7 @@ export const createValidationMiddleware = (validateFn) => {
       .catch((error) => {
         res.status(400).json({
           error: {
-            code: errorCodes.VALIDATION_ERROR,
+            code: ERROR_CODES.VALIDATION_ERROR,
             message: "Validation failed",
             details: error.details,
           },

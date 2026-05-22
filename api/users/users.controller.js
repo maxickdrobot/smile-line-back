@@ -1,65 +1,45 @@
 import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
 import * as usersService from "./users.service.js";
 import { generateEmailToken } from "../../utils/jwt.util.js";
 import { sendVerificationEmail } from "../../utils/resend.util.js";
-import jwt from "jsonwebtoken";
-import { createError } from "../common/helpers/errorHelper.js";
-import { errorCodes } from "../../constants/errorCodes.js";
+import { createError } from "../common/helpers/error.helper.js";
+import { ERROR_CODES } from "../../constants/errorCodes.js";
+import { asyncHandler } from "../common/helpers/asyncHandler.helper.js";
+import { getPagination } from "../common/helpers/pagination.helper.js";
 
-export const register = async (req, res) => {
+export const register = asyncHandler(async (req, res) => {
   const { email, password, username } = req.body;
 
-  try {
-    const hash = await bcrypt.hash(password, 10);
+  const hash = await bcrypt.hash(password, 10);
 
-    const newUser = await usersService.createUser({
-      username,
-      email,
-      password: hash,
-      isVerified: false,
-    });
+  const newUser = await usersService.createUser({
+    username,
+    email,
+    password: hash,
+    isVerified: false,
+  });
 
-    const token = generateEmailToken(newUser._id);
+  const token = generateEmailToken(newUser._id);
+  console.log("token: ", token); //! delete for production
 
-    await sendVerificationEmail(newUser.email, token);
+  await sendVerificationEmail(newUser.email, token);
 
-    return res.status(201).json({
-      message: "Registration successful. Check your email to verify account.",
-    });
-  } catch (error) {
-    return createError(res, 500, errorCodes.INTERNAL_SERVER_ERROR, "Failed to register");
-  }
-};
+  res.status(201).json({
+    message: "Registration successful. Check your email to verify account.",
+  });
+});
 
-export const verifyEmail = async (req, res) => {
-  const token = req.token;
+export const verifyEmail = asyncHandler(async (req, res) => {
+  const user = req.user;
 
-  try {
-    const payload = jwt.verify(token, process.env.EMAIL_VERIFY_SECRET);
+  user.isVerified = true;
+  await user.save();
 
-    const user = await usersService.getUserById(payload.userId);
-
-    if (user.isVerified) {
-      return createError(res, 400, errorCodes.ALREADY_VERIFIED, "Email already verified");
-    }
-
-    user.isVerified = true;
-    await user.save();
-
-    return res.status(200).json({
-      message: "Email verified successfully",
-    });
-  } catch (error) {
-    if (error.name === "TokenExpiredError") {
-      return createError(res, 401, errorCodes.TOKEN_EXPIRED, "Verification link expired");
-    }
-
-    if (error.name === "JsonWebTokenError") {
-      return createError(res, 400, errorCodes.INVALID_TOKEN, "Invalid verification link");
-    }
-    return createError(res, 500, errorCodes.INTERNAL_SERVER_ERROR, "Failed to verify email");
-  }
-};
+  res.status(200).json({
+    message: "Email verified successfully",
+  });
+});
 
 export const login = (req, res) => {
   const { user } = req;
@@ -70,37 +50,35 @@ export const login = (req, res) => {
   });
 };
 
-export const logout = (req, res) => {
-  try {
-    return req.logout((error) => {
-      if (error) {
-        return createError(res, 500, errorCodes.INTERNAL_SERVER_ERROR, "Logout failed");
-      }
-
-      return res.status(200).json({
-        message: "Logout successful",
-      });
+export const logout = asyncHandler(async (req, res) => {
+  await new Promise((resolve, reject) => {
+    req.logout((err) => {
+      if (err) return reject(err);
+      resolve();
     });
-  } catch (error) {
-    return createError(
-      res,
-      500,
-      errorCodes.INTERNAL_SERVER_ERROR,
-      "Unexpected error during logout",
-    );
-  }
-};
+  });
 
-export const getCurrentUser = (req, res) => {
-  try {
-    const user = req.user;
-    return res.status(200).json({ id: user._id, role: user.role, username: user.username });
-  } catch (error) {
-    return res.status(500).json({
-      error: {
-        code: ErrorCodes.INTERNAL_SERVER_ERROR,
-        message: "Failed to fetch current user",
-      },
-    });
-  }
-};
+  res.status(200).json({
+    message: "Logout successful",
+  });
+});
+
+export const getCurrentUser = asyncHandler(async (req, res) => {
+  const user = req.user;
+
+  res.status(200).json({
+    id: user._id,
+    username: user.username,
+  });
+});
+
+export const findUsers = asyncHandler(async (req, res) => {
+  const query = req.query;
+  const userId = req.user._id;
+
+  const { page, limit, skip } = getPagination(query);
+
+  const users = await usersService.findUsers(query.searchingString, userId, page, limit, skip);
+
+  return res.status(200).json(users);
+});
