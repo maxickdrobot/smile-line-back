@@ -3,6 +3,7 @@ import FriendRequests from "../../models/friendRequests.model.js";
 import * as usersService from "../users/users.service.js";
 import { customError } from "../common/helpers/error.helper.js";
 import User from "../../models/users.model.js";
+import mongoose from "mongoose";
 
 export const createRequest = async (data) => {
   const newRequest = new FriendRequests({
@@ -35,18 +36,34 @@ export const deleteRequest = async (requestId) => {
 };
 
 export const acceptRequest = async (requestId) => {
-  const request = await findRequestById(requestId);
+  const session = await mongoose.startSession();
+  session.startTransaction();
 
-  if (!request) {
-    throw customError(404, ERROR_CODES.REQUEST_NOT_FOUND, "Request not found");
+  try {
+    const request = await findRequestById(requestId);
+
+    if (!request) {
+      throw customError(404, ERROR_CODES.REQUEST_NOT_FOUND, "Request not found");
+    }
+
+    const senderId = request.sender;
+    const receiverId = request.receiver;
+
+    await User.findByIdAndUpdate(senderId, { $addToSet: { friends: receiverId } }, { session });
+
+    await User.findByIdAndUpdate(receiverId, { $addToSet: { friends: senderId } }, { session });
+
+    await deleteRequest(requestId, session);
+
+    await session.commitTransaction();
+    session.endSession();
+
+    return true;
+  } catch (err) {
+    await session.abortTransaction();
+    session.endSession();
+    throw err;
   }
-
-  const senderId = request.sender;
-  const receiverId = request.receiver;
-  await addFriend(senderId, receiverId);
-  await addFriend(receiverId, senderId);
-  await deleteRequest(requestId);
-  return true;
 };
 
 export const getIncomingRequests = async (userId, page, limit, skip) => {
@@ -89,31 +106,36 @@ export const getOutgoingRequests = async (userId, page, limit, skip) => {
   };
 };
 
-export const addFriend = async (userId, friendId) => {
-  const user = await User.findById(userId);
-  if (!user) {
-    throw customError(404, ERROR_CODES.USER_NOT_FOUND, "User not found");
-  }
-  if (user.friends.some((id) => id.toString() === friendId.toString())) {
-    return user;
-  }
-  user.friends.push(friendId);
-  await user.save();
-  return user;
-};
-
 export const removeFriend = async (userId, friendId) => {
-  const user = await User.findByIdAndUpdate(
-    userId,
-    {
-      $pull: { friends: friendId },
-    },
-    { new: true },
-  );
-  if (!user) {
-    throw customError(404, ERROR_CODES.USER_NOT_FOUND, "User not found");
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    const userA = await User.findByIdAndUpdate(
+      userId,
+      {
+        $pull: { friends: friendId },
+      },
+      { new: true, session },
+    );
+
+    const userB = await User.findByIdAndUpdate(
+      friendId,
+      {
+        $pull: { friends: userId },
+      },
+      { new: true, session },
+    );
+
+    await session.commitTransaction();
+    session.endSession();
+
+    return true;
+  } catch (err) {
+    await session.abortTransaction();
+    session.endSession();
+    throw err;
   }
-  return user;
 };
 
 export const getFriends = async (userId, page, limit, skip) => {

@@ -60,7 +60,7 @@ export const checkRights = (req, res, next) => {
   const userId = req.user._id;
 
   if (String(request.sender) === String(userId)) {
-    throw customError(403, ERROR_CODES.FORBIDDEN, "You cannot accept your own request");
+    throw customError(403, ERROR_CODES.FORBIDDEN, "You cannot accept/reject your own request");
   }
 
   if (String(request.receiver) !== String(userId)) {
@@ -72,7 +72,7 @@ export const checkSelfRequest = (req, res, next) => {
   const request = req.request;
   const userId = req.user._id;
 
-  if (String(request.sender) !== String(userId)) {
+  if (String(request.sender) === String(userId)) {
     throw customError(403, ERROR_CODES.FORBIDDEN, "You cannot manage this request");
   }
   next();

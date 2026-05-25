@@ -20,6 +20,22 @@ export const createLoginUserValidation = (data) => {
   return createLoginUserSchema.validateAsync(data);
 };
 
+const createPostSchema = Joi.object({
+  text: Joi.string().trim().max(10000).allow("").optional(),
+});
+
+export const createPostValidation = (data) => {
+  return createPostSchema.validateAsync(data);
+};
+
+const createCommentSchema = Joi.object({
+  text: Joi.string().min(1).max(500).required(),
+});
+
+export const createCommentValidation = (data) => {
+  return createCommentSchema.validateAsync(data);
+};
+
 export const createValidationMiddleware = (validateFn) => {
   return (req, res, next) => {
     validateFn(req.body)
