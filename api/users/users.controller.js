@@ -46,7 +46,7 @@ export const login = (req, res) => {
 
   res.status(200).json({
     message: "Login successful",
-    user: { id: user._id, role: user.role, username: user.username },
+    user: { id: user._id, avatar: user.avatar, username: user.username, email: user.email },
   });
 };
 
@@ -69,13 +69,14 @@ export const getCurrentUser = asyncHandler(async (req, res) => {
   res.status(200).json({
     id: user._id,
     username: user.username,
+    avatar: user.avatar,
+    email: user.email,
   });
 });
 
 export const findUsers = asyncHandler(async (req, res) => {
   const query = req.query;
   const userId = req.user._id;
-
   const { page, limit, skip } = getPagination(query);
 
   const users = await usersService.findUsers(query.searchingString, userId, page, limit, skip);

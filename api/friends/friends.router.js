@@ -6,7 +6,7 @@ const router = express.Router();
 
 router.get("/", friendsController.getFriends);
 router.delete("/:id", [friendsMiddleware.checkUserExist], friendsController.removeFriend);
-
+router.get("/stats", friendsController.getFriendsStatsController);
 router.post(
   "/request/:id",
   [

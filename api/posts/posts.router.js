@@ -23,7 +23,17 @@ router.delete(
   [postsMiddleware.checkPostExist, postsMiddleware.checkRootsForDelete],
   postsController.deletePost,
 );
-router.post("/:postId/comments", [postsMiddleware.validateComments], postsController.createComment);
+router.delete(
+  "/comments/:commentId",
+  [postsMiddleware.checkCommentExist, postsMiddleware.checkRightsForDeleteComment],
+  postsController.deleteComment,
+);
+router.get("/:postId/comments", [postsMiddleware.checkPostExist], postsController.getComments);
+router.post(
+  "/:postId/comments",
+  [postsMiddleware.checkPostExist, postsMiddleware.validateComments],
+  postsController.createComment,
+);
 
 router.post("/:postId/like", [postsMiddleware.checkPostExist], postsController.likePost);
 

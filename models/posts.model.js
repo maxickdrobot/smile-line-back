@@ -1,4 +1,6 @@
 import mongoose from "mongoose";
+import Comment from "./comments.model.js";
+
 const postSchema = new mongoose.Schema(
   {
     author: {
@@ -36,5 +38,7 @@ const postSchema = new mongoose.Schema(
     timestamps: true,
   },
 );
-
+postSchema.pre("deleteOne", { document: true }, async function () {
+  await Comment.deleteMany({ post: this._id });
+});
 export default mongoose.model("Post", postSchema, "posts");

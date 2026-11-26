@@ -45,7 +45,7 @@ export const getIncomingRequests = asyncHandler(async (req, res) => {
 export const getOutgoingRequests = asyncHandler(async (req, res) => {
   const userId = req.user._id;
   const { page, limit, skip } = getPagination(req.query);
-  const requests = await friendsService.getOutcomingRequests(userId, page, limit, skip);
+  const requests = await friendsService.getOutgoingRequests(userId, page, limit, skip);
   return res.status(200).json(requests);
 });
 
@@ -62,4 +62,9 @@ export const getFriends = asyncHandler(async (req, res) => {
   const { page, limit, skip } = getPagination(req.query);
   const friends = await friendsService.getFriends(userId, page, limit, skip);
   return res.status(200).json(friends);
+});
+
+export const getFriendsStatsController = asyncHandler(async (req, res, next) => {
+  const stats = await friendsService.getFriendsStats(req.user.id);
+  res.status(200).json(stats);
 });

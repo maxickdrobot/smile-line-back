@@ -1,10 +1,16 @@
 import Joi from "joi";
 import { ERROR_CODES } from "../constants/errorCodes.js";
 
-const createRegisterUserSchema = Joi.object({
+export const createRegisterUserSchema = Joi.object({
   username: Joi.string().min(2).max(30).required(),
   email: Joi.string().email().required(),
   password: Joi.string().min(6).required(),
+  confirmPassword: Joi.string().required(),
+}).custom((value, helpers) => {
+  if (value.password !== value.confirmPassword) {
+    return helpers.message("Passwords do not match");
+  }
+  return value;
 });
 
 export const createRegisterUserValidation = (data) => {

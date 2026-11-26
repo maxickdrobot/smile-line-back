@@ -7,13 +7,14 @@ import mongoose from "mongoose";
 import { withRetry } from "../common/helpers/retry.helper.js";
 
 export const createPost = async ({ author, text, images }) => {
-  return await Post.create({
+  const post = await Post.create({
     author,
     text,
     images,
   });
-};
 
+  return await post.populate("author", "username avatar");
+};
 export const loadImages = async (files) => {
   const uploads = await Promise.all(
     files.map((file) => withRetry(() => uploadToCloudinary(file.buffer, { folder: "posts" }))),
@@ -73,13 +74,19 @@ export const getPosts = async (userId, { limit, cursor }) => {
   };
 
   if (cursor) {
-    query.createdAt = {
-      $lt: new Date(cursor),
-    };
+    const decoded = JSON.parse(cursor);
+
+    query.$or = [
+      { createdAt: { $lt: new Date(decoded.createdAt) } },
+      {
+        createdAt: new Date(decoded.createdAt),
+        _id: { $lt: decoded._id },
+      },
+    ];
   }
 
   const posts = await Post.find(query)
-    .sort({ createdAt: -1 })
+    .sort({ createdAt: -1, _id: -1 })
     .limit(limit)
     .populate("author", "username avatar");
 
@@ -105,4 +112,49 @@ export const createComment = async (postId, userId, text) => {
   } finally {
     session.endSession();
   }
+};
+
+export const getComments = async (postId, { page, limit, skip }) => {
+  const comments = await Comment.find({ post: postId })
+    .sort({ createdAt: -1, _id: -1 })
+    .skip(skip)
+    .limit(limit)
+    .populate("author", "username avatar");
+
+  const total = await Comment.countDocuments({ post: postId });
+
+  return {
+    data: comments,
+    total,
+    page,
+    limit,
+  };
+};
+
+export const deleteComment = async (comment) => {
+  const session = await mongoose.startSession();
+
+  try {
+    session.startTransaction();
+
+    await Comment.deleteOne({ _id: comment._id }, { session });
+
+    await Post.findByIdAndUpdate(
+      comment.post,
+      {
+        $inc: { commentsCount: -1 },
+      },
+      { session },
+    );
+
+    await session.commitTransaction();
+  } catch (err) {
+    await session.abortTransaction();
+    throw err;
+  } finally {
+    session.endSession();
+  }
+};
+export const findCommentById = async (commentId) => {
+  return await Comment.findById(commentId);
 };

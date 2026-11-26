@@ -78,8 +78,19 @@ export const getIncomingRequests = async (userId, page, limit, skip) => {
     FriendRequests.countDocuments({ receiver: userId }),
   ]);
 
+  const normalized = requests.map((r) => ({
+    _id: r.sender._id,
+    username: r.sender.username,
+    email: r.sender.email,
+    avatar: r.sender.avatar,
+
+    relationStatus: "incoming",
+    requestId: r._id.toString(),
+    direction: "incoming",
+  }));
+
   return {
-    requests,
+    users: normalized,
     total,
     page,
     pages: Math.ceil(total / limit),
@@ -98,8 +109,22 @@ export const getOutgoingRequests = async (userId, page, limit, skip) => {
     FriendRequests.countDocuments({ sender: userId }),
   ]);
 
+  const normalized = requests.map((r) => {
+    console.log(r);
+    return {
+      _id: r.receiver._id,
+      username: r.receiver.username,
+      email: r.receiver.email,
+      avatar: r.receiver.avatar,
+
+      relationStatus: "outgoing",
+      requestId: r._id.toString(),
+      direction: "outgoing",
+    };
+  });
+
   return {
-    requests,
+    users: normalized,
     total,
     page,
     pages: Math.ceil(total / limit),
@@ -139,23 +164,52 @@ export const removeFriend = async (userId, friendId) => {
 };
 
 export const getFriends = async (userId, page, limit, skip) => {
-  const user = await User.findById(userId)
-    .populate({
-      path: "friends",
-      select: "username email avatar",
-      options: {
-        skip,
-        limit,
-      },
-    })
+  const user = await User.findById(userId).select("friends").lean();
+
+  const total = user?.friends.length;
+
+  const paginatedIds = user?.friends.slice(skip, skip + limit);
+
+  const friends = await User.find({
+    _id: { $in: paginatedIds },
+  })
+    .select("username email avatar")
     .lean();
 
-  const total = await User.findById(userId).select("friends").lean();
+  const normalized = friends.map((friend) => ({
+    _id: friend._id,
+    username: friend.username,
+    email: friend.email,
+    avatar: friend.avatar,
+
+    relationStatus: "friends",
+    requestId: null,
+  }));
 
   return {
-    friends: user.friends || [],
-    total: total.friends.length,
+    users: normalized,
+    total,
     page,
-    pages: Math.ceil(total.friends.length / limit),
+    pages: Math.ceil(total / limit),
+  };
+};
+
+export const getFriendsStats = async (userId) => {
+  const [user, incomingCount, outgoingCount] = await Promise.all([
+    User.findById(userId).select("friends").lean(),
+
+    FriendRequests.countDocuments({
+      receiver: userId,
+    }),
+
+    FriendRequests.countDocuments({
+      sender: userId,
+    }),
+  ]);
+
+  return {
+    friends: user?.friends?.length || 0,
+    incoming: incomingCount,
+    outgoing: outgoingCount,
   };
 };

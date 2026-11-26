@@ -73,9 +73,21 @@ export const getPosts = asyncHandler(async (req, res) => {
     cursor,
   });
 
-  res.status(200).json(posts);
-});
+  const lastPost = posts[posts.length - 1];
 
+  const nextCursor = lastPost
+    ? {
+        createdAt: lastPost.createdAt,
+        _id: lastPost._id,
+      }
+    : null;
+
+  res.json({
+    posts,
+    nextCursor,
+    hasMore: posts.length === limit,
+  });
+});
 export const createComment = asyncHandler(async (req, res) => {
   const userId = req.user._id;
   const { postId } = req.params;
@@ -84,4 +96,38 @@ export const createComment = asyncHandler(async (req, res) => {
   const comment = await postsService.createComment(postId, userId, text);
 
   res.status(201).json(comment);
+});
+
+export const getComments = async (req, res, next) => {
+  try {
+    const { postId } = req.params;
+
+    const { page, limit, skip } = getPagination(req.query);
+
+    const result = await postsService.getComments(postId, {
+      page,
+      limit,
+      skip,
+    });
+
+    res.json({
+      page: result.page,
+      limit: result.limit,
+      total: result.total,
+      totalPages: Math.ceil(result.total / result.limit),
+      data: result.data,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const deleteComment = asyncHandler(async (req, res) => {
+  const { comment } = req;
+
+  await postsService.deleteComment(comment);
+
+  return res.status(200).json({
+    message: "Comment deleted successfully",
+  });
 });

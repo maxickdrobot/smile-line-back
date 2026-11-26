@@ -19,7 +19,7 @@ export const checkUserNotExist = asyncHandler(async (req, res, next) => {
   const user = await usersService.getUserByEmail(email);
 
   if (user) {
-    throw customError(400, ERROR_CODES.USER_ALREADY_EXISTS, "Account not found");
+    throw customError(400, ERROR_CODES.USER_ALREADY_EXISTS, "User already exist. Please try login");
   }
 
   next();
@@ -75,7 +75,7 @@ export const checkVarificationUser = asyncHandler(async (req, res, next) => {
   const user = await usersService.getUserByEmail(email);
 
   if (!user.isVerified) {
-    throw customError(403, ERROR_CODES.VARIFICATION_ERROR, "User is not varificated");
+    throw customError(403, ERROR_CODES.VERIFICATION_ERROR, "User is not varificated");
   }
   next();
 });

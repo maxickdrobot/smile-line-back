@@ -24,4 +24,4 @@ const commentSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-export default mongoose.model("Comment", commentSchema, "coments");
+export default mongoose.model("Comment", commentSchema, "comments");

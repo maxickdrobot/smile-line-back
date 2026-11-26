@@ -65,3 +65,27 @@ export const checkRootsForDelete = (req, res, next) => {
   req.post = post;
   next();
 };
+
+export const checkCommentExist = asyncHandler(async (req, res, next) => {
+  const { commentId } = req.params;
+
+  const comment = await postsService.findCommentById(commentId);
+
+  if (!comment) {
+    throw createError(404, "Comment not found");
+  }
+
+  req.comment = comment;
+
+  next();
+});
+
+export const checkRightsForDeleteComment = asyncHandler(async (req, res, next) => {
+  const { comment } = req;
+
+  if (comment.author.toString() !== req.user._id.toString()) {
+    throw createError(403, "No rights to delete comment");
+  }
+
+  next();
+});
